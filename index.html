@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CyberShield URL Analyzer — أداة فحص الروابط</title>
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700&family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CDN (for quick demo) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Tailwind config for dark mode and custom colors
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            glass: 'rgba(255,255,255,0.06)',
+            glassBorder: 'rgba(255,255,255,0.08)',
+            accent: '#7c3aed'
+          },
+          backdropBlur: {
+            xs: '2px'
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root { --glass-bg: rgba(255,255,255,0.04); --glass-border: rgba(255,255,255,0.06); }
+    [dir="rtl"] .ltr { direction: ltr; text-align: left; }
+    body { font-family: 'Cairo', 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; }
+    /* Spinner animation */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin 1s linear infinite; }
+    /* Ensure Arabic text wraps nicely on small screens */
+    .arabic { word-break: break-word; line-height: 1.6; }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-b from-[#0b1020] to-[#071026] text-slate-200 antialiased">
+
+  <div id="app" class="min-h-screen flex items-center justify-center p-6">
+    <div class="w-full max-w-4xl">
+      <!-- Header -->
+      <header class="flex items-center justify-between mb-6">
+        <div class="flex items-center gap-4">
+          <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-[#2dd4bf] to-[#7c3aed] flex items-center justify-center shadow-lg">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-black/80" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path d="M12 2l3 6 6 3-6 3-3 6-3-6-6-3 6-3 3-6z" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-xl font-semibold">CyberShield URL Analyzer</h1>
+            <p class="text-sm text-slate-400 arabic">أداة فحص الروابط — فحص سريع لبروتوكول، لاحقة النطاق، محاولات تقليد، والرموز المشبوهة</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <!-- Language Toggle -->
+          <button id="langToggle" class="px-3 py-2 rounded-md bg-white/5 border border-white/6 text-sm flex items-center gap-2">
+            <span id="langLabel">العربية</span>
+            <svg id="langIcon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path d="M12 5v14M5 12h14" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+
+          <!-- Direction / Theme hint -->
+          <button id="themeToggle" class="px-3 py-2 rounded-md bg-white/5 border border-white/6 text-sm">
+            Dark
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Glass Card -->
+      <main class="bg-[rgba(255,255,255,0.03)] dark:bg-[rgba(255,255,255,0.02)] backdrop-blur-xs border border-[rgba(255,255,255,0.04)] rounded-2xl p-6 shadow-xl">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <!-- Input Panel -->
+          <section class="md:col-span-2">
+            <label id="labelUrl" class="block text-sm font-medium mb-2 arabic">أدخل الرابط لفحصه</label>
+            <div class="flex gap-3">
+              <input id="urlInput" type="text" placeholder="https://example.com" class="flex-1 rounded-xl px-4 py-3 bg-transparent border border-[rgba(255,255,255,0.04)] focus:border-accent outline-none placeholder:text-slate-400 arabic ltr" />
+              <button id="scanBtn" class="relative inline-flex items-center gap-3 px-4 py-3 rounded-xl bg-gradient-to-br from-[#7c3aed]/80 to-[#06b6d4]/60 hover:from-[#7c3aed] hover:to-[#06b6d4] text-black font-semibold">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <path d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span id="scanLabel">Scan</span>
+                <!-- Spinner placeholder -->
+                <span id="spinner" class="absolute right-3 hidden">
+                  <svg class="w-5 h-5 text-black spin" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path d="M21 12a9 9 0 1 1-9-9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+              </button>
+            </div>
+
+            <!-- Quick tips -->
+            <div class="mt-4 text-sm text-slate-400 arabic">
+              <p id="tipsText">ادخل رابطاً كاملاً يبدأ بـ https:// للحصول على فحص أدق. يمكنك التبديل إلى English من أعلى اليمين.</p>
+            </div>
+
+            <!-- Results area -->
+            <div id="results" class="mt-6 space-y-4">
+              <!-- Cards will be injected here -->
+            </div>
+          </section>
+
+          <!-- Summary / Info Panel -->
+          <aside class="p-4 rounded-xl border border-[rgba(255,255,255,0.03)] bg-[linear-gradient(135deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01))]">
+            <h3 id="summaryTitle" class="text-sm font-semibold mb-2 arabic">ملخص الفحص</h3>
+            <div id="summaryCards" class="space-y-3">
+              <div class="flex items-center gap-3 p-3 rounded-lg bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.03)]">
+                <div class="w-10 h-10 rounded-lg bg-[#0ea5a7]/20 flex items-center justify-center text-teal-300">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path d="M12 2v6M12 22v-6M4.2 6.2l4.2 4.2M19.8 17.8l-4.2-4.2" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+                <div class="flex-1 arabic">
+                  <div class="text-xs text-slate-400">Protocol</div>
+                  <div id="protocolSummary" class="text-sm font-medium">—</div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-3 p-3 rounded-lg bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.03)]">
+                <div class="w-10 h-10 rounded-lg bg-[#f97316]/20 flex items-center justify-center text-orange-300">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path d="M12 9v4M12 17h.01M21 12A9 9 0 1 1 3 12" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+                <div class="flex-1 arabic">
+                  <div class="text-xs text-slate-400">TLD Check</div>
+                  <div id="tldSummary" class="text-sm font-medium">—</div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-3 p-3 rounded-lg bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.03)]">
+                <div class="w-10 h-10 rounded-lg bg-[#ef4444]/20 flex items-center justify-center text-red-300">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+                <div class="flex-1 arabic">
+                  <div class="text-xs text-slate-400">Typosquatting</div>
+                  <div id="typoSummary" class="text-sm font-medium">—</div>
+                </div>
+              </div>
+
+            </div>
+
+            <div class="mt-4 text-xs text-slate-400 arabic">
+              <p>ملاحظة: هذه الأداة تقوم بتحليل بنيوي محلي ولا ترسل أي بيانات للخوادم. لا تعتمد عليها كبديل لفحص شبكي متقدم.</p>
+            </div>
+          </aside>
+        </div>
+      </main>
+
+      <!-- Footer -->
+      <footer class="mt-6 text-center text-xs text-slate-500 arabic">
+        <p>© CyberShield — واجهة عرض تجريبية لأغراض تعليمية</p>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Script: Analyzer Logic -->
+  <script>
+    (function(){
+      // Elements
+      const urlInput = document.getElementById('urlInput');
+      const scanBtn = document.getElementById('scanBtn');
+      const spinner = document.getElementById('spinner');
+      const scanLabel = document.getElementById('scanLabel');
+      const resultsEl = document.getElementById('results');
+      const protocolSummary = document.getElementById('protocolSummary');
+      const tldSummary = document.getElementById('tldSummary');
+      const typoSummary = document.getElementById('typoSummary');
+      const langToggle = document.getElementById('langToggle');
+      const langLabel = document.getElementById('langLabel');
+      const langIcon = document.getElementById('langIcon');
+      const themeToggle = document.getElementById('themeToggle');
+      const labelUrl = document.getElementById('labelUrl');
+      const tipsText = document.getElementById('tipsText');
+      const summaryTitle = document.getElementById('summaryTitle');
+
+      // State
+      let lang = 'ar'; // 'ar' or 'en'
+      let dark = true;
+
+      // Suspicious TLDs
+      const suspiciousTLDs = ['xyz','top','pw','club','gq','cf','tk','ml','ga','work','men','bid','loan'];
+
+      // Brands to check for typosquatting
+      const brands = ['google','facebook','paypal','microsoft','amazon','apple','instagram','twitter','linkedin'];
+
+      // Utility: Levenshtein distance
+      function levenshtein(a, b) {
+        if (!a.length) return b.length;
+        if (!b.length) return a.length;
+        const matrix = Array.from({length: b.length + 1}, (_, i) => [i]);
+        for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
+        for (let i = 1; i <= b.length; i++) {
+          for (let j = 1; j <= a.length; j++) {
+            if (b[i-1] === a[j-1]) matrix[i][j] = matrix[i-1][j-1];
+            else matrix[i][j] = Math.min(
+              matrix[i-1][j] + 1,
+              matrix[i][j-1] + 1,
+              matrix[i-1][j-1] + 1
+            );
+          }
+        }
+        return matrix[b.length][a.length];
+      }
+
+      // Normalize domain: remove www and subdomains for brand check
+      function extractBaseDomain(hostname) {
+        // Remove port if any
+        hostname = hostname.split(':')[0];
+        // If IP address, return as-is
+        if (/^\d+\.\d+\.\d+\.\d+$/.test(hostname)) return hostname;
+        const parts = hostname.split('.');
+        if (parts.length <= 2) return parts[0];
+        // For domains like co.uk, we still take the second-level domain as base
+        // Simple heuristic: take the part before the TLD
+        return parts[parts.length - 2];
+      }
+
+      // Check for repeated special characters
+      function checkSpecialChars(url) {
+        const specials = ['@','-','_'];
+        const issues = [];
+        specials.forEach(ch => {
+          const total = (url.split(ch).length - 1);
+          const consecutive = new RegExp('\\' + ch + '{2,}').test(url);
+          if (consecutive) issues.push({char: ch, reason: 'consecutive'});
+          else if (total >= 3) issues.push({char: ch, reason: 'many'});
+        });
+        return issues;
+      }
+
+      // Create result card
+      function createCard({title, message, severity='info', details=''}) {
+        const color = severity === 'safe' ? 'bg-emerald-700/10 border-emerald-500/20' :
+                      severity === 'danger' ? 'bg-red-700/10 border-red-500/20' :
+                      severity === 'warn' ? 'bg-amber-700/10 border-amber-500/20' :
+                      'bg-slate-700/10 border-slate-600/20';
+        const accent = severity === 'safe' ? 'text-emerald-300' :
+                       severity === 'danger' ? 'text-red-300' :
+                       severity === 'warn' ? 'text-amber-300' :
+                       'text-slate-300';
+        const card = document.createElement('div');
+        card.className = `p-4 rounded-xl border ${color} flex flex-col md:flex-row gap-3 items-start`;
+        card.innerHTML = `
+          <div class="w-12 h-12 rounded-lg flex items-center justify-center ${accent} text-lg shrink-0">
+            ${severity === 'safe' ? '&#10003;' : severity === 'danger' ? '&#9888;' : '&#9889;'}
+          </div>
+          <div class="flex-1 arabic">
+            <div class="font-semibold">${title}</div>
+            <div class="text-sm text-slate-300 mt-1">${message}</div>
+            ${details ? `<div class="text-xs text-slate-400 mt-2">${details}</div>` : ''}
+          </div>
+        `;
+        return card;
+      }
+
+      // Translate helper
+      const i18n = {
+        ar: {
+          scan: 'فحص',
+          scanning: 'جارٍ الفحص...',
+          enterUrl: 'أدخل الرابط لفحصه',
+          tips: 'ادخل رابطاً كاملاً يبدأ بـ https:// للحصول على فحص أدق. يمكنك التبديل إلى English من أعلى اليمين.',
+          protocolSecure: 'البروتوكول: آمن (HTTPS موجود)',
+          protocolInsecure: 'البروتوكول: غير آمن (لا يوجد HTTPS)',
+          tldSafe: 'لاحقة النطاق تبدو عادية',
+          tldSuspicious: 'لاحقة نطاق مريبة',
+          typoNone: 'لا توجد محاولات تقليد واضحة',
+          typoDetected: 'محتمل محاولة تقليد لعلامة تجارية',
+          specialNone: 'لا توجد رموز متكررة مريبة',
+          specialDetected: 'رموز خاصة متكررة أو متتالية مكتشفة',
+          invalidUrl: 'الرابط غير صالح. تأكد من إدخال رابط كامل (مثال: https://example.com).',
+          summary: 'ملخص الفحص',
+          protocolLabel: 'Protocol',
+          tldLabel: 'TLD Check',
+          typoLabel: 'Typosquatting',
+          note: 'ملاحظة: هذه الأداة تقوم بتحليل بنيوي محلي ولا ترسل أي بيانات للخوادم.'
+        },
+        en: {
+          scan: 'Scan',
+          scanning: 'Scanning...',
+          enterUrl: 'Enter URL to analyze',
+          tips: 'Enter a full URL starting with https:// for best results. Switch to العربية from top-right.',
+          protocolSecure: 'Protocol: Secure (HTTPS present)',
+          protocolInsecure: 'Protocol: Insecure (no HTTPS)',
+          tldSafe: 'Top-level domain looks normal',
+          tldSuspicious: 'Suspicious top-level domain detected',
+          typoNone: 'No obvious typosquatting detected',
+          typoDetected: 'Possible typosquatting attempt detected',
+          specialNone: 'No repeated special characters found',
+          specialDetected: 'Repeated or consecutive special characters detected',
+          invalidUrl: 'Invalid URL. Make sure you enter a full URL (e.g., https://example.com).',
+          summary: 'Scan Summary',
+          protocolLabel: 'Protocol',
+          tldLabel: 'TLD Check',
+          typoLabel: 'Typosquatting',
+          note: 'Note: This tool performs local structural analysis and does not send data to servers.'
+        }
+      };
+
+      // Update UI language
+      function updateLanguage() {
+        const t = i18n[lang];
+        if (lang === 'ar') {
+          document.documentElement.lang = 'ar';
+          document.documentElement.dir = 'rtl';
+          langLabel.textContent = 'العربية';
+          scanLabel.textContent = t.scan;
+          labelUrl.textContent = 'أدخل الرابط لفحصه';
+          tipsText.textContent = t.tips;
+          summaryTitle.textContent = t.summary;
+          themeToggle.textContent = dark ? 'Dark' : 'Light';
+        } else {
+          document.documentElement.lang = 'en';
+          document.documentElement.dir = 'ltr';
+          langLabel.textContent = 'English';
+          scanLabel.textContent = t.scan;
+          labelUrl.textContent = 'Enter URL to analyze';
+          tipsText.textContent = t.tips;
+          summaryTitle.textContent = t.summary;
+          themeToggle.textContent = dark ? 'Dark' : 'Light';
+        }
+      }
+
+      // Toggle language
+      langToggle.addEventListener('click', () => {
+        lang = (lang === 'ar') ? 'en' : 'ar';
+        updateLanguage();
+      });
+
+      // Theme toggle
+      function updateTheme() {
+        if (dark) document.documentElement.classList.add('dark');
+        else document.documentElement.classList.remove('dark');
+        themeToggle.textContent = dark ? (lang === 'ar' ? 'داكن' : 'Dark') : (lang === 'ar' ? 'فاتح' : 'Light');
+      }
+      themeToggle.addEventListener('click', () => {
+        dark = !dark;
+        updateTheme();
+      });
+
+      // Main scan function
+      async function analyzeUrl(raw) {
+        // Clear previous
+        resultsEl.innerHTML = '';
+        protocolSummary.textContent = '—';
+        tldSummary.textContent = '—';
+        typoSummary.textContent = '—';
+
+        const t = i18n[lang];
+
+        // Show spinner
+        spinner.classList.remove('hidden');
+        scanLabel.textContent = t.scanning;
+
+        // Simulate processing time for UX
+        await new Promise(r => setTimeout(r, 600));
+
+        // Validate URL
+        let parsed;
+        try {
+          // If user omitted protocol, try to add https:// for parsing
+          if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(raw)) {
+            raw = 'https://' + raw;
+          }
+          parsed = new URL(raw);
+        } catch (e) {
+          spinner.classList.add('hidden');
+          scanLabel.textContent = t.scan;
+          const card = createCard({
+            title: lang === 'ar' ? 'خطأ' : 'Error',
+            message: t.invalidUrl,
+            severity: 'danger'
+          });
+          resultsEl.appendChild(card);
+          return;
+        }
+
+        // Protocol check
+        const isHttps = parsed.protocol === 'https:';
+        protocolSummary.textContent = isHttps ? t.protocolSecure : t.protocolInsecure;
+        const protocolCard = createCard({
+          title: lang === 'ar' ? 'بروتوكول' : 'Protocol',
+          message: isHttps ? t.protocolSecure : t.protocolInsecure,
+          severity: isHttps ? 'safe' : 'danger'
+        });
+        resultsEl.appendChild(protocolCard);
+
+        // TLD check
+        const hostname = parsed.hostname.toLowerCase();
+        const tld = hostname.split('.').pop();
+        const tldSusp = suspiciousTLDs.includes(tld);
+        tldSummary.textContent = tldSusp ? t.tldSuspicious : t.tldSafe;
+        const tldCard = createCard({
+          title: lang === 'ar' ? 'لاحقة النطاق' : 'Top-Level Domain',
+          message: tldSusp ? `${t.tldSuspicious} (.${tld})` : `${t.tldSafe} (.${tld})`,
+          severity: tldSusp ? 'warn' : 'safe'
+        });
+        resultsEl.appendChild(tldCard);
+
+        // Typosquatting detection
+        const base = extractBaseDomain(hostname);
+        let typoDetected = false;
+        let typoDetails = [];
+        const normalizedBase = base.replace(/[^a-z0-9]/g, '');
+        for (const brand of brands) {
+          const dist = levenshtein(normalizedBase, brand);
+          // Heuristics:
+          // - distance 0 => exact match (safe)
+          // - distance 1 or 2 for short names => suspicious
+          // - contains brand as substring with extra chars => suspicious
+          if (dist === 0) {
+            // exact brand (could be legitimate)
+            // but if domain is not official TLD (e.g., google.xyz) we may warn
+            if (tldSusp) {
+              typoDetected = true;
+              typoDetails.push(`${brand} (exact name on suspicious TLD .${tld})`);
+            }
+            continue;
+          }
+          if (dist <= 1 || normalizedBase.includes(brand) || brand.includes(normalizedBase)) {
+            typoDetected = true;
+            typoDetails.push(`${brand} (similar: ${normalizedBase})`);
+          }
+        }
+
+        typoSummary.textContent = typoDetected ? t.typoDetected : t.typoNone;
+        const typoCard = createCard({
+          title: lang === 'ar' ? 'محاولات تقليد' : 'Typosquatting',
+          message: typoDetected ? `${t.typoDetected}` : `${t.typoNone}`,
+          severity: typoDetected ? 'danger' : 'safe',
+          details: typoDetected ? typoDetails.join('; ') : ''
+        });
+        resultsEl.appendChild(typoCard);
+
+        // Special characters check
+        const specialIssues = checkSpecialChars(parsed.href);
+        const specialCard = createCard({
+          title: lang === 'ar' ? 'الرموز الخاصة' : 'Special Characters',
+          message: specialIssues.length ? t.specialDetected : t.specialNone,
+          severity: specialIssues.length ? 'warn' : 'safe',
+          details: specialIssues.length ? specialIssues.map(s => `${s.char}: ${s.reason}`).join('; ') : ''
+        });
+        resultsEl.appendChild(specialCard);
+
+        // Heuristic final verdict
+        let severity = 'safe';
+        let verdictMsg = lang === 'ar' ? 'النتيجة: آمن' : 'Result: Safe';
+        if (!isHttps || typoDetected || tldSusp || specialIssues.length) {
+          // escalate
+          if (!isHttps || typoDetected) severity = 'danger';
+          else severity = 'warn';
+          verdictMsg = lang === 'ar' ? 'النتيجة: خطر محتمل' : 'Result: Potential Risk';
+        }
+
+        const verdictCard = createCard({
+          title: lang === 'ar' ? 'النتيجة النهائية' : 'Final Verdict',
+          message: verdictMsg,
+          severity: severity,
+          details: `${hostname}`
+        });
+        resultsEl.appendChild(verdictCard);
+
+        // Update spinner and labels
+        spinner.classList.add('hidden');
+        scanLabel.textContent = i18n[lang].scan;
+      }
+
+      // Event: scan button
+      scanBtn.addEventListener('click', () => {
+        const raw = urlInput.value.trim();
+        analyzeUrl(raw);
+      });
+
+      // Enter key triggers scan
+      urlInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          scanBtn.click();
+        }
+      });
+
+      // Initialize UI
+      updateLanguage();
+      updateTheme();
+
+      // Accessibility: prefill placeholder in both languages
+      urlInput.placeholder = lang === 'ar' ? 'مثال: https://example.com' : 'e.g. https://example.com';
+
+      // Keep placeholder in sync when language toggles
+      const observer = new MutationObserver(() => {
+        urlInput.placeholder = lang === 'ar' ? 'مثال: https://example.com' : 'e.g. https://example.com';
+      });
+      observer.observe(langLabel, { childList: true });
+
+      // Responsive: ensure no overlap for Arabic on small screens (minor tweak)
+      window.addEventListener('resize', () => {
+        // nothing heavy; Tailwind handles layout. This is placeholder for future tweaks.
+      });
+
+      // Pre-fill with example for convenience
+      urlInput.value = 'https://goog1e.xyz/login';
+    })();
+  </script>
+</body>
+</html>
